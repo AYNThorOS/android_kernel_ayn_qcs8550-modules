@@ -204,7 +204,8 @@ static int miniled_backlight_remove(struct i2c_client *client)
 
 static int __maybe_unused miniled_suspend(struct device *dev)
 {
-	struct miniled_bl *miniled = dev_get_drvdata(dev);
+	struct backlight_device *bl = dev_get_drvdata(dev);
+	struct miniled_bl *miniled = bl_get_data(bl);
 
 	regulator_disable(miniled->vcc_3v3);
 	regulator_disable(miniled->vcc_1v2);
@@ -215,7 +216,8 @@ static int __maybe_unused miniled_suspend(struct device *dev)
 
 static int __maybe_unused miniled_resume(struct device *dev)
 {
-	struct miniled_bl *miniled = dev_get_drvdata(dev);
+	struct backlight_device *bl = dev_get_drvdata(dev);
+	struct miniled_bl *miniled = bl_get_data(bl);
 	int rc;
 
 	rc = regulator_enable(miniled->vdd);
