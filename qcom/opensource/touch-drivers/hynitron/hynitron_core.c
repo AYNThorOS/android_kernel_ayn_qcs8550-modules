@@ -1737,7 +1737,7 @@ static void hyn_resume(struct hynitron_ts_data *ts)
 	hyn_proximity_resume();	
 #endif
 
-    hyn_reset_proc(40);
+    hyn_reset_proc(100);
 
     hyn_release_all_finger();
    
@@ -2028,7 +2028,7 @@ static int hyn_probe(struct i2c_client *client, const struct i2c_device_id *id)
 
 #endif
 
-    hyn_reset_proc(40);
+    hyn_reset_proc(100);
     hyn_irq_enable();
 
     HYN_DEBUG("Touch Panel Device Probe %s!", (ret < 0) ? "FAIL" : "PASS");
