@@ -2,6 +2,7 @@
 
 #include <linux/backlight.h>
 #include <linux/delay.h>
+#include <linux/errno.h>
 #include <linux/fb.h>
 #include <linux/module.h>
 
@@ -39,15 +40,14 @@ static int miniled_write_reg(struct i2c_client *client, u16 reg, u16 value)
 
 	do {
 		ret = i2c_transfer(client->adapter, msgs, 1);
-		if (ret != 1) {
-			msleep(50);
-			if (retry >= 10) {
-				dev_err(&client->dev, "I2C Max retry reached, giving up\n");
-				return ret;
-			}
-			dev_err(&client->dev, "I2C write error %04x:%04x, retry %d\n", reg, value, retry++);
-		}
-	} while (ret != 1);
+		if (ret == 1)
+			break;
+
+		if (ret == -ENXIO || ++retry >= 3)
+			return ret < 0 ? ret : -EIO;
+
+		usleep_range(5000, 10000);
+	} while (1);
 
 	return 0;
 }
