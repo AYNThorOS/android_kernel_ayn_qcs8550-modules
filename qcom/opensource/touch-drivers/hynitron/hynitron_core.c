@@ -184,6 +184,8 @@ static void hyn_release_all_finger(void)
 
     HYN_FUNC_ENTER();
 
+    if (!hyn_ts_data || !hyn_ts_data->input_dev || !hyn_ts_data->pdata)
+        return;
 
 #if (!HYN_MT_PROTOCOL_B_EN)
 	input_report_key(hyn_ts_data->input_dev, BTN_TOUCH, 0);
@@ -1325,16 +1327,16 @@ int hyn_input_dev_int(struct hynitron_ts_data *ts_data)
 	input_set_abs_params(input_dev, ABS_MT_PRESSURE, 0, 0xFF, 0, 0);
 #endif
  
+	ts_data->input_dev = input_dev;
 	ret = input_register_device(input_dev);
 	if (ret<0) {
 		HYN_ERROR("Input device registration failed");
 		input_set_drvdata(input_dev, NULL);
 		input_free_device(input_dev);
 		input_dev = NULL;
+		ts_data->input_dev = NULL;
 		return ret;
 	}
-
-	ts_data->input_dev = input_dev;
 	//set_bit(KEY_WAKEUP, hyn_ts_data->input_dev->keybit);
 
 	if(hyn_ts_data->config_chip_product_line==HYN_CHIP_PRODUCT_LINE_MUT_CAP)
