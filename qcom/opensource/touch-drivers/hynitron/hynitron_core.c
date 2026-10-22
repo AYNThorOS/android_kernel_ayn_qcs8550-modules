@@ -194,9 +194,9 @@ static void hyn_release_all_finger(void)
     for (finger_count = 0; finger_count < hyn_ts_data->pdata->max_touch_num; finger_count++)
     {
         input_mt_slot( hyn_ts_data->input_dev, finger_count);
-		input_report_abs(hyn_ts_data->input_dev, ABS_MT_TRACKING_ID, -1);
         input_mt_report_slot_state( hyn_ts_data->input_dev, MT_TOOL_FINGER, false);
     }
+	input_report_key(hyn_ts_data->input_dev, BTN_TOUCH, 0);
 #endif
     input_sync ( hyn_ts_data->input_dev );
 
@@ -631,7 +631,6 @@ static void cst3xx_touch_down(struct input_dev *input_dev,s32 id,s32 x,s32 y,s32
 #if HYN_MT_PROTOCOL_B_EN
     input_mt_slot(input_dev, id);
     input_mt_report_slot_state(input_dev, MT_TOOL_FINGER, 1);
-    input_report_abs(input_dev, ABS_MT_TRACKING_ID, id);
     input_report_abs(input_dev, ABS_MT_POSITION_X, x);
     input_report_abs(input_dev, ABS_MT_POSITION_Y, y);
     input_report_abs(input_dev, ABS_MT_TOUCH_MAJOR, temp_w);
@@ -655,7 +654,6 @@ static void cst3xx_touch_up(struct input_dev *input_dev, int id)
 {
 #if HYN_MT_PROTOCOL_B_EN
     input_mt_slot(input_dev, id);
-    input_report_abs(input_dev, ABS_MT_TRACKING_ID, -1);
     input_mt_report_slot_state(input_dev, MT_TOOL_FINGER, 0);
 #else
     input_report_key(input_dev, BTN_TOUCH, 0);
@@ -971,7 +969,7 @@ FINGER_PROCESS:
    	#if HYN_MT_PROTOCOL_B_EN
 	if((cnt_up>0) && (cnt_down==0))
 		input_report_key(hyn_ts_data->input_dev, BTN_TOUCH, 0);
-	else
+	else if (cnt_down > 0)
 		input_report_key(hyn_ts_data->input_dev, BTN_TOUCH, 1);
 	#endif
 
@@ -1052,9 +1050,8 @@ KEY_PROCESS:
 CLR_POINT:
 	//HYN_ERROR(" CLEAR POINT.\n"); 
 #if HYN_MT_PROTOCOL_B_EN
-	for(i=0; i<=10; i++) {	
+	for(i=0; i < hyn_ts_data->pdata->max_touch_num; i++) {
 		input_mt_slot(hyn_ts_data->input_dev, i);
-		input_report_abs(hyn_ts_data->input_dev, ABS_MT_TRACKING_ID, -1);
 		input_mt_report_slot_state(hyn_ts_data->input_dev, MT_TOOL_FINGER, false);
 	}
 	input_report_key(hyn_ts_data->input_dev, BTN_TOUCH, 0);
@@ -1315,9 +1312,9 @@ int hyn_input_dev_int(struct hynitron_ts_data *ts_data)
 
 #else
 	input_dev->keybit[BIT_WORD(BTN_TOUCH)] = BIT_MASK(BTN_TOUCH);
+	input_set_abs_params(input_dev, ABS_MT_TRACKING_ID, 0,  ts_data->pdata->max_touch_num, 0, 0);
 #endif
 
-	input_set_abs_params(input_dev, ABS_MT_TRACKING_ID, 0,  ts_data->pdata->max_touch_num, 0, 0); 
 	input_set_abs_params(input_dev, ABS_MT_POSITION_X, 0, ts_data->pdata->x_resolution,0, 0);  // fuzz --flat
 	input_set_abs_params(input_dev, ABS_MT_POSITION_Y, 0, ts_data->pdata->y_resolution,0, 0);
 	input_set_abs_params(input_dev, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);
