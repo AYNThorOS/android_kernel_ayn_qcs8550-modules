@@ -4371,7 +4371,7 @@ err_probe_wq:
 	if (active_panel && rmi4_data->notifier_cookie) {
 		pr_debug("unregistering panel notifications\n");
 		panel_event_notifier_unregister(
-				&rmi4_data->notifier_cookie);
+				rmi4_data->notifier_cookie);
 	}
 #endif
 err_drm_reg:
@@ -4609,7 +4609,7 @@ err_drm_init_wait:
 #ifdef CONFIG_DRM
 	if (active_panel && rmi4_data->notifier_cookie) {
 		pr_debug("unregistering panel_events\n");
-		panel_event_notifier_unregister(&rmi4_data->notifier_cookie);
+		panel_event_notifier_unregister(rmi4_data->notifier_cookie);
 	}
 #endif
 	cancel_work_sync(&rmi4_data->rmi4_probe_work);
@@ -4654,7 +4654,7 @@ static int synaptics_rmi4_remove(struct platform_device *pdev)
 #ifdef CONFIG_DRM
 	if (active_panel) {
 		pr_debug("unregistering panel_events\n");
-		panel_event_notifier_unregister(&rmi4_data->notifier_cookie);
+		panel_event_notifier_unregister(rmi4_data->notifier_cookie);
 	}
 #endif
 
