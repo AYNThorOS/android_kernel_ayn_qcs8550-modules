@@ -171,6 +171,7 @@ static int miniled_backlight_probe(struct i2c_client *client, const struct i2c_d
 		return rc;
 	}
 
+	memset(&props, 0, sizeof(props));
 	props.type = BACKLIGHT_RAW;
 	props.max_brightness = MINILED_MAX_BRIGHTNESS;
 	props.brightness = MINILED_MAX_BRIGHTNESS;
