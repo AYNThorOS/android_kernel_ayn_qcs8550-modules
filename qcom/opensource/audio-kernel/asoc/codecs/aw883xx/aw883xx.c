@@ -1769,16 +1769,20 @@ static int aw883xx_codec_probe(aw_snd_soc_codec_t *aw_codec)
 
 	aw_dev_info(aw883xx->dev, "enter");
 
-	/*destroy_workqueue(struct workqueue_struct *wq)*/
+	/*
+	 * The IRQ is already live (requested in i2c probe) and queues
+	 * interrupt_work whenever work_queue is non-NULL, so initialise the
+	 * works before publishing the workqueue.
+	 */
+	INIT_DELAYED_WORK(&aw883xx->interrupt_work, aw883xx_interrupt_work);
+	INIT_DELAYED_WORK(&aw883xx->start_work, aw883xx_startup_work);
+	INIT_DELAYED_WORK(&aw883xx->acf_work, aw883xx_fw_work);
+
 	aw883xx->work_queue = create_singlethread_workqueue("aw883xx");
 	if (!aw883xx->work_queue) {
 		aw_dev_err(aw883xx->dev, "create workqueue failed !");
 		return -EINVAL;
 	}
-
-	INIT_DELAYED_WORK(&aw883xx->interrupt_work, aw883xx_interrupt_work);
-	INIT_DELAYED_WORK(&aw883xx->start_work, aw883xx_startup_work);
-	INIT_DELAYED_WORK(&aw883xx->acf_work, aw883xx_fw_work);
 
 	aw883xx->codec = aw_codec;
 
@@ -1802,10 +1806,13 @@ static void aw883xx_codec_remove(aw_snd_soc_codec_t *aw_codec)
 	cancel_delayed_work_sync(&aw883xx->interrupt_work);
 	cancel_delayed_work_sync(&aw883xx->acf_work);
 	cancel_delayed_work_sync(&aw883xx->aw_pa->monitor_desc.delay_work);
+	cancel_delayed_work_sync(&aw883xx->aw_pa->monitor_desc.dsp_monitor_work);
 	cancel_delayed_work_sync(&aw883xx->start_work);
 
-	if (aw883xx->work_queue)
+	if (aw883xx->work_queue) {
 		destroy_workqueue(aw883xx->work_queue);
+		aw883xx->work_queue = NULL;
+	}
 
 	aw883xx_device_deinit(aw883xx->aw_pa);
 }
@@ -1820,10 +1827,13 @@ static int aw883xx_codec_remove(aw_snd_soc_codec_t *aw_codec)
 	cancel_delayed_work_sync(&aw883xx->interrupt_work);
 	cancel_delayed_work_sync(&aw883xx->acf_work);
 	cancel_delayed_work_sync(&aw883xx->aw_pa->monitor_desc.delay_work);
+	cancel_delayed_work_sync(&aw883xx->aw_pa->monitor_desc.dsp_monitor_work);
 	cancel_delayed_work_sync(&aw883xx->start_work);
 
-	if (aw883xx->work_queue)
+	if (aw883xx->work_queue) {
 		destroy_workqueue(aw883xx->work_queue);
+		aw883xx->work_queue = NULL;
+	}
 
 	aw883xx_device_deinit(aw883xx->aw_pa);
 
