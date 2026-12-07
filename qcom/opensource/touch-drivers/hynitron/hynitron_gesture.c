@@ -410,7 +410,10 @@ int hyn_gesture_readdata(void)
 				ret = hyn_i2c_read_byte(hyn_ts_data->client, HYN_REG_CAP_GESTURE_EN, &state);
 			}
 			
-		    if (ret<0)  	 HYN_ERROR("[HYN][Touch] read value fail");		
+		    if (ret<0) {
+			HYN_ERROR("[HYN][Touch] read value fail");
+			return -1;
+		    }
 		    if (state !=1)   return -1;
 	   
 	    
