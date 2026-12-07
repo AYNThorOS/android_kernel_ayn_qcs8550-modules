@@ -2171,6 +2171,8 @@ static ssize_t aw883xx_rw_store(struct device *dev,
 	unsigned int databuf[2] = { 0 };
 
 	if (2 == sscanf(buf, "%x %x", &databuf[0], &databuf[1])) {
+		if (databuf[0] > 0xff)
+			return -EINVAL;
 		aw883xx->reg_addr = (uint8_t)databuf[0];
 		if (aw_dev->ops.aw_check_rd_access(databuf[0]))
 			aw_dev->ops.aw_reg_write(aw_dev, databuf[0], databuf[1]);
