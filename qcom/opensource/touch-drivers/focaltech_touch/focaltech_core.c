@@ -2843,6 +2843,8 @@ static int fts_ts_probe_entry(struct fts_fts_data *fts_data)
 	mutex_init(&fts_data->report_mutex);
 	mutex_init(&fts_data->bus_lock);
 	mutex_init(&fts_data->transition_lock);
+	/* fts_ts_irq_handler() always takes this lock, not only with QTS */
+	mutex_init(&fts_data->tui_transition_lock);
 
 	/* Init communication interface */
 	ret = fts_bus_init(fts_data);
@@ -2919,7 +2921,6 @@ static int fts_ts_probe_entry(struct fts_fts_data *fts_data)
 #endif
 	qts_en = of_property_read_bool(fts_data->dev->of_node, "focaltech,qts_en");
 	if (qts_en) {
-		mutex_init(&fts_data->tui_transition_lock);
 		fts_ts_fill_qts_vendor_data(&qts_vendor_data, fts_data);
 
 		ret = qts_client_register(qts_vendor_data);
