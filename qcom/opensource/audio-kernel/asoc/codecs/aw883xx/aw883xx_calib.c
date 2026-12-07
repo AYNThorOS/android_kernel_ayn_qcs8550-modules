@@ -2503,6 +2503,9 @@ static ssize_t aw_cali_misc_read(struct file *filp, char __user *buf, size_t siz
 	} break;
 	}
 
+	if (len > size)
+		len = size;
+
 	if (copy_to_user((void __user *)buf, local_buf, len)) {
 		aw_dev_err(aw_dev->dev, "copy_to_user error");
 		g_msic_wr_flag = CALI_STR_NONE;
