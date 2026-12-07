@@ -839,26 +839,12 @@ static int aw883xx_mute(struct snd_soc_dai *dai, int mute, int stream)
 	return 0;
 }
 
-static void aw883xx_shutdown(struct snd_pcm_substream *substream,
-				struct snd_soc_dai *dai)
-{
-	aw_snd_soc_codec_t *codec = aw883xx_get_codec(dai);
-	struct aw883xx *aw883xx =
-		aw_componet_codec_ops.codec_get_drvdata(codec);
-
-	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
-		aw_dev_err(aw883xx->dev, "stream playback");
-	else
-		aw_dev_info(aw883xx->dev, "stream capture");
-}
-
 static const struct snd_soc_dai_ops aw883xx_dai_ops = {
 	.startup = aw883xx_startup,
 	.set_fmt = aw883xx_set_fmt,
 	.set_sysclk = aw883xx_set_dai_sysclk,
 	.hw_params = aw883xx_hw_params,
 	.mute_stream = aw883xx_mute,
-	.shutdown = aw883xx_shutdown,
 };
 
 static struct snd_soc_dai_driver aw883xx_dai[] = {
