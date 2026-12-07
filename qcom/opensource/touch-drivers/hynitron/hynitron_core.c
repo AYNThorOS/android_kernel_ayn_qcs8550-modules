@@ -949,7 +949,7 @@ FINGER_PROCESS:
 #if (HYN_DEBUG_EN && (HYN_DEBUG_LEVEL == 2))	   
         HYN_INFO(" cst3xx Point x:%d, y:%d, id:%d, sw:%d, press:%d. \n", input_x, input_y, finger_id, sw,input_w);
 #endif
-		if((hyn_ts_data->pdata->max_touch_num <finger_id)
+		if((hyn_ts_data->pdata->max_touch_num <= finger_id)
 			||((sw!=0x03)&&(sw!=0x0))){
         	HYN_INFO(" cst3xx error Point x:%d, y:%d, id:%d, sw:%d, press:%d. \n", input_x, input_y, finger_id, sw,input_w);
 			break;
