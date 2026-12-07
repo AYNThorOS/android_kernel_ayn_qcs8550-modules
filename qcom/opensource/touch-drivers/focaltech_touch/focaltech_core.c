@@ -2961,6 +2961,12 @@ static int fts_ts_probe_entry(struct fts_fts_data *fts_data)
 	return 0;
 
 err_probe_delayed:
+#if FTS_ESDCHECK_EN
+	fts_esdcheck_exit(fts_data);
+#endif
+	fts_gesture_exit(fts_data);
+	fts_ex_mode_exit(fts_data);
+	fts_remove_sysfs(fts_data);
 	kfree_safe(fts_data->point_buf);
 	kfree_safe(fts_data->events);
 err_report_buffer:
