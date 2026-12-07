@@ -230,6 +230,7 @@ struct trusted_touch_vm_info {
 #endif
 
 struct fts_upgrade;
+struct drm_panel;
 
 /*
 * gesture_id    - mean which gesture is recognised
@@ -307,6 +308,7 @@ struct fts_fts_data {
 	int bus_type;
 	u8 *point_buf;
 	void *notifier_cookie;
+	struct drm_panel *active_panel;
 	int pnt_buf_size;
 	int touchs;
 	int key_state;

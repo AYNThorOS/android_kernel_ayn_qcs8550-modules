@@ -89,7 +89,6 @@
 * Global variable or extern global variabls/functions
 *****************************************************************************/
 #if defined(CONFIG_DRM)
-static struct drm_panel *active_panel;
 static void fts_ts_panel_notifier_callback(enum panel_event_notifier_tag tag,
 		 struct panel_event_notification *event, void *client_data);
 #endif
@@ -143,11 +142,11 @@ static void fts_ts_register_for_panel_events(struct device_node *dp,
 
 	if (!strcmp(touch_type, "primary"))
 		cookie = panel_event_notifier_register(PANEL_EVENT_NOTIFICATION_PRIMARY,
-				PANEL_EVENT_NOTIFIER_CLIENT_PRIMARY_TOUCH, active_panel,
+				PANEL_EVENT_NOTIFIER_CLIENT_PRIMARY_TOUCH, fts_data->active_panel,
 				&fts_ts_panel_notifier_callback, fts_data);
 	else
 		cookie = panel_event_notifier_register(PANEL_EVENT_NOTIFICATION_SECONDARY,
-				PANEL_EVENT_NOTIFIER_CLIENT_SECONDARY_TOUCH, active_panel,
+				PANEL_EVENT_NOTIFIER_CLIENT_SECONDARY_TOUCH, fts_data->active_panel,
 				&fts_ts_panel_notifier_callback, fts_data);
 	if (!cookie) {
 		pr_err("Failed to register for panel events\n");
@@ -155,7 +154,7 @@ static void fts_ts_register_for_panel_events(struct device_node *dp,
 	}
 
 	FTS_DEBUG("registered for panel notifications panel: 0x%x\n",
-			active_panel);
+			fts_data->active_panel);
 
 	fts_data->notifier_cookie = cookie;
 }
@@ -2938,7 +2937,7 @@ static int fts_ts_probe_entry(struct fts_fts_data *fts_data)
 #ifdef CONFIG_FTS_TRUSTED_TOUCH
 	if (!strcmp(fts_data->touch_environment, "pvm"))
 #else
-	if (active_panel)
+	if (fts_data->active_panel)
 #endif
 		fts_ts_register_for_panel_events(fts_data->dev->of_node, fts_data);
 #elif defined(CONFIG_FB)
@@ -3007,7 +3006,7 @@ static int fts_ts_remove_entry(struct fts_fts_data *fts_data)
 		destroy_workqueue(fts_data->ts_workqueue);
 
 #if defined(CONFIG_DRM)
-	if (active_panel && fts_data->notifier_cookie)
+	if (fts_data->active_panel && fts_data->notifier_cookie)
 		panel_event_notifier_unregister(fts_data->notifier_cookie);
 
 #elif defined(CONFIG_FB)
@@ -3170,7 +3169,7 @@ static int fts_ts_resume(struct fts_fts_data *fts_data)
 /*****************************************************************************
 * TP Driver
 *****************************************************************************/
-static int fts_ts_check_dt(struct device_node *np)
+static int fts_ts_check_dt(struct device_node *np, struct drm_panel **active_panel)
 {
 	int i;
 	int count;
@@ -3186,7 +3185,7 @@ static int fts_ts_check_dt(struct device_node *np)
 		panel = of_drm_find_panel(node);
 		of_node_put(node);
 		if (!IS_ERR(panel)) {
-			active_panel = panel;
+			*active_panel = panel;
 			return 0;
 		}
 	}
@@ -3392,6 +3391,7 @@ static int fts_ts_i2c_probe(struct i2c_client *client, const struct i2c_device_i
 	int ret = 0;
 	struct fts_fts_data *fts_data = NULL;
 	struct device_node *dp = client->dev.of_node;
+	struct drm_panel *active_panel = NULL;
 
 	FTS_INFO("Touch Screen(I2C BUS) driver prboe...");
 	if (!i2c_check_functionality(client->adapter, I2C_FUNC_I2C)) {
@@ -3399,7 +3399,7 @@ static int fts_ts_i2c_probe(struct i2c_client *client, const struct i2c_device_i
 		return -ENODEV;
 	}
 
-	ret = fts_ts_check_dt(dp);
+	ret = fts_ts_check_dt(dp, &active_panel);
 	if (ret == -EPROBE_DEFER)
 		return ret;
 
@@ -3421,6 +3421,7 @@ static int fts_ts_i2c_probe(struct i2c_client *client, const struct i2c_device_i
 
 	fts_data->client = client;
 	fts_data->dev = &client->dev;
+	fts_data->active_panel = active_panel;
 	fts_data->log_level = 1;
 	fts_data->fw_is_running = 0;
 	fts_data->bus_type = BUS_TYPE_I2C;
@@ -3496,10 +3497,11 @@ static int fts_ts_spi_probe(struct spi_device *spi)
 	int ret = 0;
 	struct fts_fts_data *fts_data = NULL;
 	struct device_node *dp = spi->dev.of_node;
+	struct drm_panel *active_panel = NULL;
 
 	FTS_INFO("Touch Screen(SPI BUS) driver prboe...");
 
-	ret = fts_ts_check_dt(dp);
+	ret = fts_ts_check_dt(dp, &active_panel);
 	if (ret == -EPROBE_DEFER)
 		return ret;
 
@@ -3529,6 +3531,7 @@ static int fts_ts_spi_probe(struct spi_device *spi)
 
 	fts_data->spi = spi;
 	fts_data->dev = &spi->dev;
+	fts_data->active_panel = active_panel;
 	fts_data->log_level = 1;
 
 	fts_data->bus_type = BUS_TYPE_SPI_V2;
