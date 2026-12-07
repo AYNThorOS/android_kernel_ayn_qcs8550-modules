@@ -3004,14 +3004,12 @@ static int fts_ts_remove_entry(struct fts_fts_data *fts_data)
 #endif
 
 	fts_gesture_exit(fts_data);
-	fts_bus_exit(fts_data);
 
-	free_irq(fts_data->irq, fts_data);
-	input_unregister_device(fts_data->input_dev);
-
-	if (fts_data->ts_workqueue)
-		destroy_workqueue(fts_data->ts_workqueue);
-
+	/*
+	 * Stop every source of bus access (panel notifier, then the
+	 * resume_work it queues, then the IRQ thread) before the bus
+	 * buffers and the input device go away.
+	 */
 #if defined(CONFIG_DRM)
 	if (fts_data->active_panel && fts_data->notifier_cookie)
 		panel_event_notifier_unregister(fts_data->notifier_cookie);
@@ -3022,6 +3020,14 @@ static int fts_ts_remove_entry(struct fts_fts_data *fts_data)
 #elif defined(CONFIG_HAS_EARLYSUSPEND)
 	unregister_early_suspend(&fts_data->early_suspend);
 #endif
+
+	if (fts_data->ts_workqueue)
+		destroy_workqueue(fts_data->ts_workqueue);
+
+	free_irq(fts_data->irq, fts_data);
+
+	fts_bus_exit(fts_data);
+	input_unregister_device(fts_data->input_dev);
 
 	if (gpio_is_valid(fts_data->pdata->reset_gpio))
 		gpio_free(fts_data->pdata->reset_gpio);
