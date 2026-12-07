@@ -161,14 +161,14 @@ static int miniled_backlight_probe(struct i2c_client *client, const struct i2c_d
 	if (rc < 0) {
 		dev_err(&client->dev,
 			"Failed to enable vcc_1v2\n");
-		return rc;
+		goto err_disable_vdd;
 	}
 
 	rc = regulator_enable(miniled->vcc_3v3);
 	if (rc < 0) {
 		dev_err(&client->dev,
 			"Failed to enable vcc_3v3\n");
-		return rc;
+		goto err_disable_vcc_1v2;
 	}
 
 	memset(&props, 0, sizeof(props));
@@ -181,11 +181,20 @@ static int miniled_backlight_probe(struct i2c_client *client, const struct i2c_d
 					    &miniled_backlight_ops, &props);
 	if (IS_ERR(bl)) {
 		dev_err(&client->dev, "Failed to register backlight\n");
-		return PTR_ERR(bl);
+		rc = PTR_ERR(bl);
+		goto err_disable_vcc_3v3;
 	}
 
 	dev_set_drvdata(&client->dev, bl);
 	return 0;
+
+err_disable_vcc_3v3:
+	regulator_disable(miniled->vcc_3v3);
+err_disable_vcc_1v2:
+	regulator_disable(miniled->vcc_1v2);
+err_disable_vdd:
+	regulator_disable(miniled->vdd);
+	return rc;
 }
 
 static int miniled_backlight_remove(struct i2c_client *client)
