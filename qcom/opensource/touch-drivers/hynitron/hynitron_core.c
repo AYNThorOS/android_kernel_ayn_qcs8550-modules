@@ -1355,6 +1355,7 @@ int hyn_input_dev_int(struct hynitron_ts_data *ts_data)
 	ts_data->hyn_workqueue = create_singlethread_workqueue("hyn_wq");
 	if (!ts_data->hyn_workqueue) {
 		HYN_ERROR("create hyn workqueue fail");
+		return -ENOMEM;
 	}
 	
 	flush_workqueue(ts_data->hyn_workqueue);
