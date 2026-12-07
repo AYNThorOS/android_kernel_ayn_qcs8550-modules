@@ -4336,6 +4336,9 @@ static int synaptics_rmi4_probe(struct platform_device *pdev)
 	mutex_init(&(rmi4_data->rmi4_exp_init_mutex));
 	mutex_init(&(rmi4_data->rmi4_irq_enable_mutex));
 
+	/* must be ready before the panel notifier can schedule it */
+	INIT_WORK(&rmi4_data->resume_work, synaptics_rmi4_resume_work_fn);
+
 	platform_set_drvdata(pdev, rmi4_data);
 
 	vir_button_map = bdata->vir_button_map;
@@ -4540,7 +4543,6 @@ static void synaptics_rmi4_defer_probe(struct work_struct *work)
 	INIT_WORK(&rmi4_data->reset_work, synaptics_rmi4_reset_work);
 	queue_work(rmi4_data->reset_workqueue, &rmi4_data->reset_work);
 #endif
-	INIT_WORK(&rmi4_data->resume_work, synaptics_rmi4_resume_work_fn);
 	rmi4_data->initialized = true;
 
 	return;
@@ -4657,6 +4659,7 @@ static int synaptics_rmi4_remove(struct platform_device *pdev)
 		panel_event_notifier_unregister(rmi4_data->notifier_cookie);
 	}
 #endif
+	cancel_work_sync(&rmi4_data->resume_work);
 
 #ifdef USE_EARLYSUSPEND
 	unregister_early_suspend(&rmi4_data->early_suspend);
