@@ -1379,6 +1379,8 @@ int hyn_irq_init(struct i2c_client *client)
     HYN_INFO("irq in ts_data:%d irq in client:%d", hyn_ts_data->use_irq, hyn_ts_data->client->irq);
 
     ret=hyn_irq_registration(client);
+	if (ret < 0)
+		hyn_ts_data->use_irq = 0;	/* not requested, nothing to free */
 	return ret;
 }
 
@@ -2042,6 +2044,14 @@ static int hyn_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	return 0;
 
 err_end:
+	if(hyn_ts_data->use_irq!=0){
+		free_irq(hyn_ts_data->use_irq,hyn_ts_data);
+		hyn_ts_data->use_irq =0;
+	}
+	if(hyn_ts_data->hyn_workqueue){
+		destroy_workqueue(hyn_ts_data->hyn_workqueue);
+		hyn_ts_data->hyn_workqueue = NULL;
+	}
 	if (gpio_is_valid(ts_data->pdata->reset_gpio))
 		gpio_free(ts_data->pdata->reset_gpio);
 	if (gpio_is_valid(ts_data->pdata->irq_gpio))
@@ -2066,24 +2076,16 @@ err_end:
 #if defined(CONFIG_FB)
 	fb_unregister_client(&hyn_ts_data->fb_notif);
 #endif
-   //if point is null,may cause dump
-	if(hyn_ts_data->use_irq!=0){
-	    free_irq(hyn_ts_data->use_irq,NULL);
-		hyn_ts_data->use_irq =0;
-	}
 	if(hyn_ts_data->input_dev){
+		/* drops the last reference, input_free_device() must not follow */
     	input_unregister_device(hyn_ts_data->input_dev);
-		input_free_device(hyn_ts_data->input_dev);
 		hyn_ts_data->input_dev = NULL;
-	}
-	if(hyn_ts_data->hyn_workqueue){
-    	destroy_workqueue(hyn_ts_data->hyn_workqueue);
-		hyn_ts_data->hyn_workqueue = NULL;
 	}
 	if(hyn_ts_data->pdata)
 	kfree(hyn_ts_data->pdata);
 	if(hyn_ts_data)
 	kfree(hyn_ts_data);
+	hyn_ts_data = NULL;
     HYN_FUNC_EXIT();
     return ret;
 }
@@ -2125,21 +2127,21 @@ static int __exit hyn_remove(struct i2c_client *client)
 #if defined(CONFIG_FB)
 	fb_unregister_client(&hyn_ts_data->fb_notif);
 #endif
+	if(hyn_ts_data->use_irq!=0){
+		free_irq(hyn_ts_data->use_irq,hyn_ts_data);
+		hyn_ts_data->use_irq =0;
+	}
 	if (gpio_is_valid(hyn_ts_data->pdata->reset_gpio))
 		gpio_free(hyn_ts_data->pdata->reset_gpio);
 	if (gpio_is_valid(hyn_ts_data->pdata->irq_gpio))
 		gpio_free(hyn_ts_data->pdata->irq_gpio);
-	if(hyn_ts_data->use_irq!=0){
-		free_irq(hyn_ts_data->use_irq,NULL);
-		hyn_ts_data->use_irq =0;
-	}
 	if(hyn_ts_data->hyn_workqueue){
     	destroy_workqueue(hyn_ts_data->hyn_workqueue);
 		hyn_ts_data->hyn_workqueue = NULL;
 	}
 	if(hyn_ts_data->input_dev){
+		/* drops the last reference, input_free_device() must not follow */
     	input_unregister_device(hyn_ts_data->input_dev);
-		input_free_device(hyn_ts_data->input_dev);
 		hyn_ts_data->input_dev = NULL;
 	}
     HYN_FUNC_EXIT();
