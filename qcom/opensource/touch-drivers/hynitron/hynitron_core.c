@@ -1474,6 +1474,7 @@ err_irq_gpio_req:
 err_irq_gpio_dir:
 	if (gpio_is_valid(data->pdata->irq_gpio))
 	gpio_free(data->pdata->irq_gpio);
+	regulator_disable(data->pdata->vdd_ana);
 
 	HYN_FUNC_EXIT();
 	return ret;
@@ -1941,6 +1942,8 @@ static int hyn_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	ret=hyn_platform_data_init(ts_data);
 	if (ret<0) {
 		HYN_ERROR("hyn_platform_data_init fail,please check DTS.");
+		if (hyn_ts_data->pdata && !IS_ERR_OR_NULL(hyn_ts_data->pdata->vdd_ana))
+			regulator_put(hyn_ts_data->pdata->vdd_ana);
 		if(hyn_ts_data->pdata)  kfree(hyn_ts_data->pdata);
 		kfree(ts_data);
 		return ret;
@@ -1949,6 +1952,7 @@ static int hyn_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	ret = hyn_gpio_configure(ts_data);
 	if (ret<0) {
 		HYN_ERROR("hyn_gpio_configure fail");
+		regulator_put(hyn_ts_data->pdata->vdd_ana);
 		if(hyn_ts_data->pdata)  kfree(hyn_ts_data->pdata);
 		kfree(ts_data);
 		return -1;
@@ -2082,6 +2086,8 @@ err_end:
     	input_unregister_device(hyn_ts_data->input_dev);
 		hyn_ts_data->input_dev = NULL;
 	}
+	regulator_disable(hyn_ts_data->pdata->vdd_ana);
+	regulator_put(hyn_ts_data->pdata->vdd_ana);
 	if(hyn_ts_data->pdata)
 	kfree(hyn_ts_data->pdata);
 	if(hyn_ts_data)
@@ -2145,6 +2151,11 @@ static int __exit hyn_remove(struct i2c_client *client)
     	input_unregister_device(hyn_ts_data->input_dev);
 		hyn_ts_data->input_dev = NULL;
 	}
+	regulator_disable(hyn_ts_data->pdata->vdd_ana);
+	regulator_put(hyn_ts_data->pdata->vdd_ana);
+	kfree(hyn_ts_data->pdata);
+	kfree(hyn_ts_data);
+	hyn_ts_data = NULL;
     HYN_FUNC_EXIT();
 
     return 0;
