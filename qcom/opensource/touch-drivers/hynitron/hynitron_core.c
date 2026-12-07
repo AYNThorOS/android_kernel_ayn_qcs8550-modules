@@ -1665,7 +1665,8 @@ int hyn_platform_data_init(struct hynitron_ts_data *ts_data)
 		ret = hyn_parse_dt(ts_data->dev, ts_data->pdata);
 		if (ret<0){
 			HYN_ERROR("device-tree parse fail.");
-			return -ENODEV;
+			/* keep -EPROBE_DEFER from regulator_get() */
+			return (ret == -EPROBE_DEFER) ? ret : -ENODEV;
 		}
 	} 
 	return 0;
