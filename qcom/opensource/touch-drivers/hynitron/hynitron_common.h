@@ -241,13 +241,13 @@ void hyn_irq_enable(void);
 #define HYN_INFO(fmt, args...)  printk(KERN_ERR "[HYN][Info][%s]"fmt"\n",__func__, ##args)
 #define HYN_ERROR(fmt, args...) printk(KERN_ERR "[HYN][Error][%s]"fmt"\n",__func__, ##args)
 #else
-#define HYN_DEBUG(fmt, args...) printk(KERN_ERR "[HYN]"fmt"\n", ##args)
-#define HYN_INFO(fmt, args...)  printk(KERN_ERR "[HYN][Info]"fmt"\n", ##args)
-#define HYN_ERROR(fmt, args...) printk(KERN_ERR "[HYN][Error]"fmt"\n", ##args)
+#define HYN_DEBUG(fmt, args...) pr_debug("[HYN]"fmt"\n", ##args)
+#define HYN_INFO(fmt, args...)  pr_info("[HYN][Info]"fmt"\n", ##args)
+#define HYN_ERROR(fmt, args...) pr_err("[HYN][Error]"fmt"\n", ##args)
 #endif
 
-#define HYN_FUNC_ENTER() printk(KERN_ERR "[HYN]%s: Enter\n", __func__)
-#define HYN_FUNC_EXIT()  printk(KERN_ERR "[HYN]%s: Exit(%d)\n", __func__, __LINE__)
+#define HYN_FUNC_ENTER() pr_debug("[HYN]%s: Enter\n", __func__)
+#define HYN_FUNC_EXIT()  pr_debug("[HYN]%s: Exit(%d)\n", __func__, __LINE__)
 #else
 #define HYN_DEBUG(fmt, args...)
 #define HYN_INFO(fmt, args...)
