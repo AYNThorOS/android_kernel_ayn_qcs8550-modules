@@ -12,6 +12,7 @@
 #include <linux/bitops.h>
 #include <linux/errno.h>
 #include <linux/backlight.h>
+#include <linux/notifier.h>
 #include <drm/drm_panel.h>
 #include <drm/msm_drm.h>
 #include <drm/msm_drm_pp.h>
@@ -284,6 +285,20 @@ struct dsi_panel {
 	 */
 	bool bypass_ram_switch;
 	u32 ram_mode_fps;
+
+	/*
+	 * qcom,mdss-dsi-sleep-when-off: while the display is off, keep the
+	 * panel powered and in sleep mode (DSI_CMD_SET_SLEEP_IN/OUT) instead
+	 * of powering it down, so it comes back without a reset and the full
+	 * init sequence. It stays asleep through system suspend.
+	 * sleep_in_sent: the last disable put the panel to sleep.
+	 * asleep: the panel is powered and asleep with its registers kept.
+	 * sleep_in_time: when the panel was put to sleep.
+	 */
+	bool sleep_when_off;
+	bool sleep_in_sent;
+	bool asleep;
+	ktime_t sleep_in_time;
 };
 
 static inline bool dsi_panel_ulps_feature_enabled(struct dsi_panel *panel)

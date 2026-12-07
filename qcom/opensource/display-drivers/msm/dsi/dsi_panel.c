@@ -1890,6 +1890,8 @@ const char *cmd_set_prop_map[DSI_CMD_SET_MAX] = {
 	"qcom,mdss-dsi-pvgl-7v0-commands",
 	"qcom,mdss-dsi-bypass-ram-command",
 	"qcom,mdss-dsi-ram-command",
+	"qcom,mdss-dsi-sleep-in-command",
+	"qcom,mdss-dsi-sleep-out-command",
 };
 
 const char *cmd_set_state_map[DSI_CMD_SET_MAX] = {
@@ -1922,6 +1924,8 @@ const char *cmd_set_state_map[DSI_CMD_SET_MAX] = {
 	"qcom,mdss-dsi-pvgl-7v0-commands-state",
 	"qcom,video-mode-bypass-ram-commands-state",
 	"qcom,video-mode-pass-ram-commands-state",
+	"qcom,mdss-dsi-sleep-in-command-state",
+	"qcom,mdss-dsi-sleep-out-command-state",
 };
 
 int dsi_panel_get_cmd_pkt_count(const char *data, u32 length, u32 *cnt)
@@ -2231,6 +2235,9 @@ static int dsi_panel_parse_misc_features(struct dsi_panel *panel)
 
 	panel->bypass_ram_switch = utils->read_bool(utils->data,
 			"qcom,mdss-dsi-bypass-ram-switch");
+
+	panel->sleep_when_off = utils->read_bool(utils->data,
+			"qcom,mdss-dsi-sleep-when-off");
 
 	panel->spr_info.enable = false;
 	panel->spr_info.pack_type = MSM_DISPLAY_SPR_TYPE_MAX;
@@ -3772,6 +3779,21 @@ void dsi_panel_put(struct dsi_panel *panel)
 	kfree(panel);
 }
 
+#define DSI_PANEL_SLEEP_IN_SETTLE_MS	120
+
+static bool dsi_panel_can_sleep(struct dsi_panel *panel)
+{
+	struct dsi_panel_cmd_set *sets;
+
+	if (!panel->sleep_when_off || !panel->cur_mode ||
+	    !panel->cur_mode->priv_info)
+		return false;
+
+	sets = panel->cur_mode->priv_info->cmd_sets;
+	return sets[DSI_CMD_SET_SLEEP_IN].count &&
+	       sets[DSI_CMD_SET_SLEEP_OUT].count;
+}
+
 int dsi_panel_drv_init(struct dsi_panel *panel,
 		       struct mipi_dsi_host *host)
 {
@@ -3841,6 +3863,11 @@ int dsi_panel_drv_deinit(struct dsi_panel *panel)
 	}
 
 	mutex_lock(&panel->panel_lock);
+
+	if (panel->asleep) {
+		(void)dsi_panel_power_off(panel);
+		panel->asleep = false;
+	}
 
 	rc = panel->panel_ops.bl_unregister(panel);
 	if (rc)
@@ -4350,6 +4377,10 @@ int dsi_panel_pre_prepare(struct dsi_panel *panel)
 
 	mutex_lock(&panel->panel_lock);
 
+	/* A sleeping panel is still powered and initialised. */
+	if (panel->asleep)
+		goto error;
+
 	/* If LP11_INIT is set, panel will be powered up during prepare() */
 	if (panel->lp11_init)
 		goto error;
@@ -4569,6 +4600,15 @@ int dsi_panel_prepare(struct dsi_panel *panel)
 	}
 
 	mutex_lock(&panel->panel_lock);
+
+	if (panel->asleep) {
+		/*
+		 * Still powered with its registers kept: only resend the RAM
+		 * setting if the refresh rate changed while it was off.
+		 */
+		rc = dsi_panel_update_ram_mode_locked(panel, false);
+		goto error;
+	}
 
 	if (panel->lp11_init) {
 		rc = dsi_panel_power_on(panel);
@@ -4885,6 +4925,45 @@ int dsi_panel_enable(struct dsi_panel *panel)
 
 	mutex_lock(&panel->panel_lock);
 
+	if (panel->asleep) {
+		s64 slept_ms = ktime_ms_delta(ktime_get(), panel->sleep_in_time);
+
+		/* MIPI DCS: wait 120 ms after Sleep In before Sleep Out. */
+		if (slept_ms < DSI_PANEL_SLEEP_IN_SETTLE_MS)
+			msleep(DSI_PANEL_SLEEP_IN_SETTLE_MS - slept_ms);
+
+		/*
+		 * dsi_panel_pre_disable() dropped the backlight enable, and
+		 * only the reset in the power-on sequence raises it again.
+		 */
+		if (gpio_is_valid(panel->bl_config.en_gpio)) {
+			rc = gpio_direction_output(panel->bl_config.en_gpio, 1);
+			if (rc)
+				DSI_ERR("unable to set dir for bklt gpio rc=%d\n",
+					rc);
+		}
+
+		rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_SLEEP_OUT);
+		if (rc) {
+			DSI_ERR("[%s] failed to send DSI_CMD_SET_SLEEP_OUT cmds, rc=%d\n",
+				panel->name, rc);
+			goto error;
+		}
+		/*
+		 * The panel keeps the timing it was put to sleep in: set the
+		 * current one in case the mode changed while it was off.
+		 */
+		rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_TIMING_SWITCH);
+		if (rc) {
+			DSI_ERR("[%s] failed to send DSI_CMD_SET_TIMING_SWITCH cmds, rc=%d\n",
+				panel->name, rc);
+			goto error;
+		}
+		panel->asleep = false;
+		panel->panel_initialized = true;
+		goto error;
+	}
+
 	rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_ON);
 	if (rc) {
 		DSI_ERR("[%s] failed to send DSI_CMD_SET_ON cmds, rc=%d\n",
@@ -4984,6 +5063,15 @@ int dsi_panel_disable(struct dsi_panel *panel)
 			panel->power_mode == SDE_MODE_DPMS_LP2))
 			dsi_pwr_panel_regulator_mode_set(&panel->power_info,
 				"ibb", REGULATOR_MODE_STANDBY);
+		if (dsi_panel_can_sleep(panel)) {
+			rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_SLEEP_IN);
+			/* If it fails, power the panel down as usual. */
+			panel->sleep_in_sent = !rc;
+			if (!rc) {
+				panel->sleep_in_time = ktime_get();
+				goto off_done;
+			}
+		}
 		rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_OFF);
 		if (rc) {
 			/*
@@ -4997,6 +5085,7 @@ int dsi_panel_disable(struct dsi_panel *panel)
 			rc = 0;
 		}
 	}
+off_done:
 	panel->panel_initialized = false;
 	panel->power_mode = SDE_MODE_DPMS_OFF;
 
@@ -5038,6 +5127,14 @@ int dsi_panel_post_unprepare(struct dsi_panel *panel)
 
 	mutex_lock(&panel->panel_lock);
 
+	if (panel->sleep_in_sent) {
+		/* Keep it powered and asleep until it is enabled again. */
+		panel->sleep_in_sent = false;
+		panel->asleep = true;
+		goto error;
+	}
+
+	panel->asleep = false;
 	rc = dsi_panel_power_off(panel);
 	if (rc) {
 		DSI_ERR("[%s] panel power_Off failed, rc=%d\n",
