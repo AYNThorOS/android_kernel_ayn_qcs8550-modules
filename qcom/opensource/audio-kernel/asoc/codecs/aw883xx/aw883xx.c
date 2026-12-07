@@ -2959,6 +2959,7 @@ static int aw883xx_i2c_remove(struct i2c_client *i2c)
 	aw_componet_codec_ops.unregister_codec(&i2c->dev);
 
 	mutex_lock(&g_aw883xx_lock);
+	list_del_init(&aw883xx->aw_pa->list_node);
 	g_aw883xx_dev_cnt--;
 	if (g_aw883xx_dev_cnt == 0) {
 		vfree(g_awinic_cfg);
