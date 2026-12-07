@@ -63,18 +63,6 @@ enum {
 };
 
 /*****************************************************************************
-* Static variables
-*****************************************************************************/
-static struct rwreg_operation_t {
-	int type;        /*  0: read, 1: write */
-	int reg;         /*  register */
-	int len;         /*  read/write length */
-	int val;         /*  length = 1; read: return value, write: op return */
-	int res;         /*  0: success, otherwise: fail */
-	char *opbuf;     /*  length >= 1, read return value, write: op return */
-} rw_op;
-
-/*****************************************************************************
 * Global variable or extern global variabls/functions
 *****************************************************************************/
 
@@ -223,59 +211,60 @@ static ssize_t fts_tprwreg_show(
 {
 	struct fts_fts_data *fts_data = dev_get_drvdata(dev);
 	struct input_dev *input_dev = fts_data->input_dev;
+	struct fts_rwreg_op *rw_op = &fts_data->rw_op;
 	int count;
 	int i;
 
 	mutex_lock(&input_dev->mutex);
 
-	if (rw_op.len < 0) {
+	if (rw_op->len < 0) {
 		count = snprintf(buf, PAGE_SIZE, "Invalid cmd line\n");
-	} else if (rw_op.len == 1) {
-		if (RWREG_OP_READ == rw_op.type) {
-			if (rw_op.res == 0) {
-				count = snprintf(buf, PAGE_SIZE, "Read %02X: %02X\n", rw_op.reg, rw_op.val);
+	} else if (rw_op->len == 1) {
+		if (RWREG_OP_READ == rw_op->type) {
+			if (rw_op->res == 0) {
+				count = snprintf(buf, PAGE_SIZE, "Read %02X: %02X\n", rw_op->reg, rw_op->val);
 			} else {
-				count = snprintf(buf, PAGE_SIZE, "Read %02X failed, ret: %d\n", rw_op.reg,  rw_op.res);
+				count = snprintf(buf, PAGE_SIZE, "Read %02X failed, ret: %d\n", rw_op->reg,  rw_op->res);
 			}
 		} else {
-			if (rw_op.res == 0) {
-				count = snprintf(buf, PAGE_SIZE, "Write %02X, %02X success\n", rw_op.reg,  rw_op.val);
+			if (rw_op->res == 0) {
+				count = snprintf(buf, PAGE_SIZE, "Write %02X, %02X success\n", rw_op->reg,  rw_op->val);
 			} else {
-				count = snprintf(buf, PAGE_SIZE, "Write %02X failed, ret: %d\n", rw_op.reg,  rw_op.res);
+				count = snprintf(buf, PAGE_SIZE, "Write %02X failed, ret: %d\n", rw_op->reg,  rw_op->res);
 			}
 		}
 	} else {
-		if (RWREG_OP_READ == rw_op.type) {
-			count = snprintf(buf, PAGE_SIZE, "Read Reg: [%02X]-[%02X]\n", rw_op.reg, rw_op.reg + rw_op.len);
+		if (RWREG_OP_READ == rw_op->type) {
+			count = snprintf(buf, PAGE_SIZE, "Read Reg: [%02X]-[%02X]\n", rw_op->reg, rw_op->reg + rw_op->len);
 			count += snprintf(buf + count, PAGE_SIZE, "Result: ");
-			if (rw_op.res) {
-				count += snprintf(buf + count, PAGE_SIZE, "failed, ret: %d\n", rw_op.res);
+			if (rw_op->res) {
+				count += snprintf(buf + count, PAGE_SIZE, "failed, ret: %d\n", rw_op->res);
 			} else {
-				if (rw_op.opbuf) {
-					for (i = 0; i < rw_op.len; i++) {
-						count += snprintf(buf + count, PAGE_SIZE, "%02X ", rw_op.opbuf[i]);
+				if (rw_op->opbuf) {
+					for (i = 0; i < rw_op->len; i++) {
+						count += snprintf(buf + count, PAGE_SIZE, "%02X ", rw_op->opbuf[i]);
 					}
 					count += snprintf(buf + count, PAGE_SIZE, "\n");
 				}
 			}
 		} else {
-			count = snprintf(buf, PAGE_SIZE, "Write Reg: [%02X]-[%02X]\n", rw_op.reg, rw_op.reg + rw_op.len - 1);
+			count = snprintf(buf, PAGE_SIZE, "Write Reg: [%02X]-[%02X]\n", rw_op->reg, rw_op->reg + rw_op->len - 1);
 			count += snprintf(buf + count, PAGE_SIZE, "Write Data: ");
-			if (rw_op.opbuf) {
-				for (i = 1; i < rw_op.len; i++) {
-					count += snprintf(buf + count, PAGE_SIZE, "%02X ", rw_op.opbuf[i]);
+			if (rw_op->opbuf) {
+				for (i = 1; i < rw_op->len; i++) {
+					count += snprintf(buf + count, PAGE_SIZE, "%02X ", rw_op->opbuf[i]);
 				}
 				count += snprintf(buf + count, PAGE_SIZE, "\n");
 			}
-			if (rw_op.res) {
-				count += snprintf(buf + count, PAGE_SIZE, "Result: failed, ret: %d\n", rw_op.res);
+			if (rw_op->res) {
+				count += snprintf(buf + count, PAGE_SIZE, "Result: failed, ret: %d\n", rw_op->res);
 			} else {
 				count += snprintf(buf + count, PAGE_SIZE, "Result: success\n");
 			}
 		}
-		/*if (rw_op.opbuf) {
-		 *  kfree(rw_op.opbuf);
-		 *  rw_op.opbuf = NULL;
+		/*if (rw_op->opbuf) {
+		 *  kfree(rw_op->opbuf);
+		 *  rw_op->opbuf = NULL;
 		 *}
 		 */
 	}
@@ -322,50 +311,50 @@ static u8 shex_to_u8(const char *hex_buf, int size)
  * [3-4]: length, hex
  * [5-6]...[n-(n+1)]: data, hex
  */
-static int fts_parse_buf(const char *buf, size_t cmd_len)
+static int fts_parse_buf(struct fts_rwreg_op *rw_op, const char *buf, size_t cmd_len)
 {
 	int length;
 	int i;
 	char *tmpbuf;
 
-	rw_op.reg = shex_to_u8(buf + 1, 2);
+	rw_op->reg = shex_to_u8(buf + 1, 2);
 	length = shex_to_int(buf + 3, 2);
 
 	if (buf[0] == '1') {
-		rw_op.len = length;
-		rw_op.type = RWREG_OP_READ;
-		FTS_DEBUG("read %02X, %d bytes", rw_op.reg, rw_op.len);
+		rw_op->len = length;
+		rw_op->type = RWREG_OP_READ;
+		FTS_DEBUG("read %02X, %d bytes", rw_op->reg, rw_op->len);
 	} else {
 		if (cmd_len < (length * 2 + 5)) {
 			pr_err("data invalided!\n");
 			return -EINVAL;
 		}
-		FTS_DEBUG("write %02X, %d bytes", rw_op.reg, length);
+		FTS_DEBUG("write %02X, %d bytes", rw_op->reg, length);
 
 		/* first byte is the register addr */
-		rw_op.type = RWREG_OP_WRITE;
-		rw_op.len = length + 1;
+		rw_op->type = RWREG_OP_WRITE;
+		rw_op->len = length + 1;
 	}
 
-	if (rw_op.len > 0) {
-		tmpbuf = (char *)kzalloc(rw_op.len, GFP_KERNEL);
+	if (rw_op->len > 0) {
+		tmpbuf = (char *)kzalloc(rw_op->len, GFP_KERNEL);
 		if (!tmpbuf) {
 			FTS_ERROR("allocate memory failed!\n");
 			return -ENOMEM;
 		}
 
-		if (RWREG_OP_WRITE == rw_op.type) {
-			tmpbuf[0] = rw_op.reg & 0xFF;
+		if (RWREG_OP_WRITE == rw_op->type) {
+			tmpbuf[0] = rw_op->reg & 0xFF;
 			FTS_DEBUG("write buffer: ");
-			for (i = 1; i < rw_op.len; i++) {
+			for (i = 1; i < rw_op->len; i++) {
 				tmpbuf[i] = shex_to_u8(buf + 5 + i * 2 - 2, 2);
 				FTS_DEBUG("buf[%d]: %02X", i, tmpbuf[i] & 0xFF);
 			}
 		}
-		rw_op.opbuf = tmpbuf;
+		rw_op->opbuf = tmpbuf;
 	}
 
-	return rw_op.len;
+	return rw_op->len;
 }
 
 static ssize_t fts_tprwreg_store(
@@ -374,78 +363,79 @@ static ssize_t fts_tprwreg_store(
 {
 	struct fts_fts_data *fts_data = dev_get_drvdata(dev);
 	struct input_dev *input_dev = fts_data->input_dev;
+	struct fts_rwreg_op *rw_op = &fts_data->rw_op;
 	ssize_t cmd_length = 0;
 
 	mutex_lock(&input_dev->mutex);
 	cmd_length = count - 1;
 
-	if (rw_op.opbuf) {
-		kfree(rw_op.opbuf);
-		rw_op.opbuf = NULL;
+	if (rw_op->opbuf) {
+		kfree(rw_op->opbuf);
+		rw_op->opbuf = NULL;
 	}
 
 	FTS_DEBUG("cmd len: %d, buf: %s", (int)cmd_length, buf);
 	/* compatible old ops */
 	if (2 == cmd_length) {
-		rw_op.type = RWREG_OP_READ;
-		rw_op.len = 1;
-		rw_op.reg = shex_to_int(buf, 2);
+		rw_op->type = RWREG_OP_READ;
+		rw_op->len = 1;
+		rw_op->reg = shex_to_int(buf, 2);
 	} else if (4 == cmd_length) {
-		rw_op.type = RWREG_OP_WRITE;
-		rw_op.len = 1;
-		rw_op.reg = shex_to_int(buf, 2);
-		rw_op.val = shex_to_int(buf + 2, 2);
+		rw_op->type = RWREG_OP_WRITE;
+		rw_op->len = 1;
+		rw_op->reg = shex_to_int(buf, 2);
+		rw_op->val = shex_to_int(buf + 2, 2);
 	} else if (cmd_length < 5) {
 		FTS_ERROR("Invalid cmd buffer");
 		mutex_unlock(&input_dev->mutex);
 		return -EINVAL;
 	} else {
-		rw_op.len = fts_parse_buf(buf, cmd_length);
+		rw_op->len = fts_parse_buf(rw_op, buf, cmd_length);
 	}
 
 #if FTS_ESDCHECK_EN
 	fts_esdcheck_proc_busy(fts_data, 1);
 #endif
-	if (rw_op.len < 0) {
+	if (rw_op->len < 0) {
 		FTS_ERROR("cmd buffer error!");
 		goto exit;
 	}
 
-	if (RWREG_OP_READ == rw_op.type) {
-		if (rw_op.len == 1) {
+	if (RWREG_OP_READ == rw_op->type) {
+		if (rw_op->len == 1) {
 			u8 reg, val;
-			reg = rw_op.reg & 0xFF;
-			rw_op.res = fts_read_reg(fts_data, reg, &val);
-			rw_op.val = val;
+			reg = rw_op->reg & 0xFF;
+			rw_op->res = fts_read_reg(fts_data, reg, &val);
+			rw_op->val = val;
 		} else {
 			char reg;
-			reg = rw_op.reg & 0xFF;
+			reg = rw_op->reg & 0xFF;
 
-			rw_op.res = fts_read(fts_data, &reg, 1, rw_op.opbuf, rw_op.len);
+			rw_op->res = fts_read(fts_data, &reg, 1, rw_op->opbuf, rw_op->len);
 		}
 
-		if (rw_op.res < 0) {
-			FTS_ERROR("Could not read 0x%02x", rw_op.reg);
+		if (rw_op->res < 0) {
+			FTS_ERROR("Could not read 0x%02x", rw_op->reg);
 		} else {
-			FTS_INFO("read 0x%02x, %d bytes successful", rw_op.reg, rw_op.len);
-			rw_op.res = 0;
+			FTS_INFO("read 0x%02x, %d bytes successful", rw_op->reg, rw_op->len);
+			rw_op->res = 0;
 		}
 
 	} else {
-		if (rw_op.len == 1) {
+		if (rw_op->len == 1) {
 			u8 reg, val;
-			reg = rw_op.reg & 0xFF;
-			val = rw_op.val & 0xFF;
-			rw_op.res = fts_write_reg(fts_data, reg, val);
+			reg = rw_op->reg & 0xFF;
+			val = rw_op->val & 0xFF;
+			rw_op->res = fts_write_reg(fts_data, reg, val);
 		} else {
-			rw_op.res = fts_write(fts_data, rw_op.opbuf, rw_op.len);
+			rw_op->res = fts_write(fts_data, rw_op->opbuf, rw_op->len);
 		}
-		if (rw_op.res < 0) {
-			FTS_ERROR("Could not write 0x%02x", rw_op.reg);
+		if (rw_op->res < 0) {
+			FTS_ERROR("Could not write 0x%02x", rw_op->reg);
 
 		} else {
-			FTS_INFO("Write 0x%02x, %d bytes successful", rw_op.val, rw_op.len);
-			rw_op.res = 0;
+			FTS_INFO("Write 0x%02x, %d bytes successful", rw_op->val, rw_op->len);
+			rw_op->res = 0;
 		}
 	}
 
@@ -783,5 +773,6 @@ int fts_create_sysfs(struct fts_fts_data *fts_data)
 int fts_remove_sysfs(struct fts_fts_data *fts_data)
 {
 	sysfs_remove_group(&fts_data->dev->kobj, &fts_attribute_group);
+	kfree_safe(fts_data->rw_op.opbuf);
 	return 0;
 }

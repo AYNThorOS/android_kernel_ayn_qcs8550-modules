@@ -263,6 +263,16 @@ struct fts_esdcheck_st {
 	u32 dataerror_cnt;
 };
 
+/* state of the fts_rw_reg sysfs debug interface */
+struct fts_rwreg_op {
+	int type;        /*  0: read, 1: write */
+	int reg;         /*  register */
+	int len;         /*  read/write length */
+	int val;         /*  length = 1; read: return value, write: op return */
+	int res;         /*  0: success, otherwise: fail */
+	char *opbuf;     /*  length >= 1, read return value, write: op return */
+};
+
 struct fts_fts_data {
 	struct i2c_client *client;
 	struct spi_device *spi;
@@ -279,6 +289,7 @@ struct fts_fts_data {
 	struct work_struct resume_work;
 	struct work_struct suspend_work;
 	struct ftxxxx_proc proc;
+	struct fts_rwreg_op rw_op;
 	spinlock_t irq_lock;
 	struct mutex report_mutex;
 	struct mutex bus_lock;
