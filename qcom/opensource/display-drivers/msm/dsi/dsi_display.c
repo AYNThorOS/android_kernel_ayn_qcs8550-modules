@@ -959,11 +959,6 @@ int dsi_display_check_status(struct drm_connector *connector, void *display,
 
 	dsi_panel_acquire_panel_lock(panel);
 
-	if (!panel->esd_config.esd_enabled)
-	{
-		goto esd_disabled;
-	}
-
 	if (!panel->panel_initialized) {
 		DSI_DEBUG("Panel not initialized\n");
 		goto release_panel_lock;
@@ -998,7 +993,12 @@ int dsi_display_check_status(struct drm_connector *connector, void *display,
 	/* Disable error interrupts while doing an ESD check */
 	dsi_display_toggle_error_interrupt_status(dsi_display, false);
 
-	if (status_mode == ESD_MODE_REG_READ) {
+	if (!panel->esd_config.esd_enabled) {
+		/*
+		 * No usable ESD method (not configured, or its setup failed).
+		 * Only the TE fallback below can be used to check the panel.
+		 */
+	} else if (status_mode == ESD_MODE_REG_READ) {
 		rc = dsi_display_status_reg_read(dsi_display);
 	} else if (status_mode == ESD_MODE_SW_BTA) {
 		rc = dsi_display_status_bta_request(dsi_display);
@@ -1010,7 +1010,6 @@ int dsi_display_check_status(struct drm_connector *connector, void *display,
 		panel->esd_config.esd_enabled = false;
 	}
 
-esd_disabled:
 	if (rc <= 0 && te_check_override)
 		rc = dsi_display_status_check_te(dsi_display, te_rechecks);
 	if (rc > 0) {
