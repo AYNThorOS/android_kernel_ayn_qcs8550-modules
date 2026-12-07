@@ -120,11 +120,8 @@ ifeq ($(CONFIG_TOUCHSCREEN_HYNITRON_TS), y)
 	hynitron-y := \
 		 ./hynitron/hynitron_core.o \
 		 ./hynitron/hynitron_i2c.o \
-		 ./hynitron/hynitron_esd_check.o \
-		 ./hynitron/hynitron_tool_debug.o \
 		 ./hynitron/hynitron_update_firmware.o \
-		 ./hynitron/hynitron_gesture.o \
-		 ./hynitron/hynitron_proximity.o
+		 ./hynitron/hynitron_gesture.o
 
 	obj-$(CONFIG_MSM_TOUCH) += hynitron.o
 endif
