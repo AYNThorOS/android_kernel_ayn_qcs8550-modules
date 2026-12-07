@@ -1428,11 +1428,12 @@ static int aw883xx_volume_set(struct snd_kcontrol *kcontrol,
 	struct aw_device *aw_dev = aw883xx->aw_pa;
 	struct aw_volume_desc *vol_desc = &aw883xx->aw_pa->volume_desc;
 
-	value = ucontrol->value.integer.value[0];
-	if (value > vol_desc->mute_volume) {
+	if (ucontrol->value.integer.value[0] < 0 ||
+	    ucontrol->value.integer.value[0] > vol_desc->mute_volume) {
 		aw_dev_err(aw883xx->dev, "value over range");
 		return -EINVAL;
 	}
+	value = ucontrol->value.integer.value[0];
 
 	aw_dev_info(aw883xx->dev, "ucontrol->value.integer.value[0]=%d", value);
 
