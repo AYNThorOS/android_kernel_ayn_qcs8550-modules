@@ -7987,6 +7987,9 @@ int dsi_display_set_mode(struct dsi_display *display,
 			adj_mode.priv_info->clk_rate_hz);
 
 	memcpy(display->panel->cur_mode, &adj_mode, sizeof(adj_mode));
+
+	if (adj_mode.dsi_mode_flags & DSI_MODE_FLAG_DFPS)
+		dsi_panel_update_ram_mode(display->panel);
 error:
 	mutex_unlock(&display->display_lock);
 	return rc;

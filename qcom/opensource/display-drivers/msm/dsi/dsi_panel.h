@@ -276,6 +276,14 @@ struct dsi_panel {
 	struct dsi_panel_ops panel_ops;
 
 	bool pvgl_level_switch;
+
+	/*
+	 * Video mode panel with a frame RAM that must be switched with the
+	 * refresh rate (qcom,mdss-dsi-bypass-ram-switch). ram_mode_fps is the
+	 * refresh rate the current RAM setting was sent for, 0 if unknown.
+	 */
+	bool bypass_ram_switch;
+	u32 ram_mode_fps;
 };
 
 static inline bool dsi_panel_ulps_feature_enabled(struct dsi_panel *panel)
@@ -360,6 +368,8 @@ int dsi_panel_unprepare(struct dsi_panel *panel);
 int dsi_panel_post_unprepare(struct dsi_panel *panel);
 
 int dsi_panel_set_backlight(struct dsi_panel *panel, u32 bl_lvl);
+
+int dsi_panel_update_ram_mode(struct dsi_panel *panel);
 
 int dsi_panel_update_pps(struct dsi_panel *panel);
 

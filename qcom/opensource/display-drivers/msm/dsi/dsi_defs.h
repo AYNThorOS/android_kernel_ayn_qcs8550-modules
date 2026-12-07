@@ -268,6 +268,10 @@ enum dsi_dyn_clk_feature_type {
  * @DSI_CMD_SET_POST_TIMING_SWITCH:        Post timing switch
  * @DSI_CMD_SET_QSYNC_ON                   Enable qsync mode
  * @DSI_CMD_SET_QSYNC_OFF                  Disable qsync mode
+ * @DSI_CMD_SET_PVGL_7V9                   Panel PVGL at 7.9 V
+ * @DSI_CMD_SET_PVGL_7V0                   Panel PVGL at 7.0 V
+ * @DSI_CMD_SET_VID_BYPASS_RAM             Video mode: frame RAM bypassed
+ * @DSI_CMD_SET_VID_RAM                    Video mode: frame RAM in the path
  * @DSI_CMD_SET_MAX
  */
 enum dsi_cmd_set_type {
@@ -298,6 +302,8 @@ enum dsi_cmd_set_type {
 	DSI_CMD_SET_QSYNC_OFF,
 	DSI_CMD_SET_PVGL_7V9,
 	DSI_CMD_SET_PVGL_7V0,
+	DSI_CMD_SET_VID_BYPASS_RAM,
+	DSI_CMD_SET_VID_RAM,
 	DSI_CMD_SET_MAX
 };
 

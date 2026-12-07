@@ -1888,6 +1888,8 @@ const char *cmd_set_prop_map[DSI_CMD_SET_MAX] = {
 	"qcom,mdss-dsi-qsync-off-commands",
 	"qcom,mdss-dsi-pvgl-7v9-commands",
 	"qcom,mdss-dsi-pvgl-7v0-commands",
+	"qcom,mdss-dsi-bypass-ram-command",
+	"qcom,mdss-dsi-ram-command",
 };
 
 const char *cmd_set_state_map[DSI_CMD_SET_MAX] = {
@@ -1918,6 +1920,8 @@ const char *cmd_set_state_map[DSI_CMD_SET_MAX] = {
 	"qcom,mdss-dsi-qsync-off-commands-state",
 	"qcom,mdss-dsi-pvgl-7v9-commands-state",
 	"qcom,mdss-dsi-pvgl-7v0-commands-state",
+	"qcom,video-mode-bypass-ram-commands-state",
+	"qcom,video-mode-pass-ram-commands-state",
 };
 
 int dsi_panel_get_cmd_pkt_count(const char *data, u32 length, u32 *cnt)
@@ -2224,6 +2228,9 @@ static int dsi_panel_parse_misc_features(struct dsi_panel *panel)
 
 	panel->pvgl_level_switch = utils->read_bool(utils->data,
 			"qcom,mdss-dsi-pvgl-level-switch");
+
+	panel->bypass_ram_switch = utils->read_bool(utils->data,
+			"qcom,mdss-dsi-bypass-ram-switch");
 
 	panel->spr_info.enable = false;
 	panel->spr_info.pack_type = MSM_DISPLAY_SPR_TYPE_MAX;
@@ -4490,6 +4497,68 @@ exit:
 	return rc;
 }
 
+/*
+ * The CH13726A on the AYN Thor's bottom screen keeps a frame RAM in its
+ * video path. AYN's firmware puts the RAM in the path at 120 Hz and bypasses
+ * it at lower refresh rates; with the wrong setting for the rate the picture
+ * tears. Their framework drives this through a sysfs node on every refresh
+ * rate change, and their driver resends it whenever the panel powers up.
+ * Here the driver follows the refresh rate of the panel's current mode.
+ */
+#define DSI_PANEL_RAM_MIN_FPS	110
+
+static int dsi_panel_update_ram_mode_locked(struct dsi_panel *panel, bool force)
+{
+	enum dsi_cmd_set_type type;
+	u32 fps;
+	int rc;
+
+	if (!panel->bypass_ram_switch || !panel->cur_mode)
+		return 0;
+
+	fps = panel->cur_mode->timing.refresh_rate;
+	if (!force && panel->ram_mode_fps &&
+	    (panel->ram_mode_fps >= DSI_PANEL_RAM_MIN_FPS) ==
+	    (fps >= DSI_PANEL_RAM_MIN_FPS))
+		return 0;
+
+	type = fps >= DSI_PANEL_RAM_MIN_FPS ?
+		DSI_CMD_SET_VID_RAM : DSI_CMD_SET_VID_BYPASS_RAM;
+	rc = dsi_panel_tx_cmd_set(panel, type);
+	if (rc) {
+		DSI_ERR("[%s] failed to send %s cmds, rc=%d\n", panel->name,
+			cmd_set_prop_map[type], rc);
+		panel->ram_mode_fps = 0;
+		return rc;
+	}
+
+	panel->ram_mode_fps = fps;
+	return 0;
+}
+
+/**
+ * dsi_panel_update_ram_mode() - match the panel frame RAM to the refresh rate
+ * @panel: DSI panel, after a refresh rate change of its current mode
+ *
+ * Does nothing for panels without qcom,mdss-dsi-bypass-ram-switch, while the
+ * panel is off (dsi_panel_prepare() applies it at power up), or if the
+ * setting already matches the rate.
+ */
+int dsi_panel_update_ram_mode(struct dsi_panel *panel)
+{
+	int rc = 0;
+
+	if (!panel || !panel->bypass_ram_switch)
+		return 0;
+
+	mutex_lock(&panel->panel_lock);
+	if (dsi_panel_initialized(panel))
+		rc = dsi_panel_update_ram_mode_locked(panel, false);
+	mutex_unlock(&panel->panel_lock);
+
+	return rc;
+}
+
 int dsi_panel_prepare(struct dsi_panel *panel)
 {
 	int rc = 0;
@@ -4516,6 +4585,9 @@ int dsi_panel_prepare(struct dsi_panel *panel)
 		       panel->name, rc);
 		goto error;
 	}
+
+	/* The panel reset cleared the RAM setting: always send it. */
+	rc = dsi_panel_update_ram_mode_locked(panel, true);
 
 error:
 	mutex_unlock(&panel->panel_lock);
