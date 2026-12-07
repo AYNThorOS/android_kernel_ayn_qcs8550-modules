@@ -174,50 +174,11 @@ static aw_snd_soc_codec_t *aw883xx_get_codec(struct snd_soc_dai *dai)
  * aw883xx reg write/read
  *
  ******************************************************/
-#ifdef Hugo_debug
-int HexToAscii(unsigned char *pHexStr,unsigned char *pAscStr,int Len)
-{
-	char Nibble[2];
-	unsigned char Buffer[2048];
-	int i = 0;
-	int j = 0;
-
-	for(i=0;i<Len;i++)
-	{
-		Nibble[0]=pHexStr[i] >> 4 & 0X0F;
-		Nibble[1]=pHexStr[i] & 0x0F;
-		for(j=0;j<2;j++)
-		{
-			if(Nibble[j]<10)
-			{
-				Nibble[j]=Nibble[j]+0x30;
-			}
-			else if(Nibble[j]<16)
-			{
-				Nibble[j]=Nibble[j]-10+'A';
-			}
-			else
-			{
-				return 0;
-			}
-		}
-		memcpy(Buffer+i*2,Nibble,2);
-	}
-	Buffer[2*Len]=0x00;
-	memcpy(pAscStr,Buffer,2*Len);
-	pAscStr[2*Len]=0x00;
-	return 1;
-}
-#endif
 int aw883xx_i2c_writes(struct aw883xx *aw883xx,
 		uint8_t reg_addr, uint8_t *buf, uint16_t len)
 {
 	int ret = -1;
 	uint8_t *data = NULL;
-#ifdef Hugo_debug	
-	int lp=0;
-	uint8_t tmp[2048]={0};
-#endif	
 	data = kmalloc(len + 1, GFP_KERNEL);
 	if (data == NULL) {
 		aw_dev_err(aw883xx->dev, "can not allocate memory");
@@ -226,12 +187,6 @@ int aw883xx_i2c_writes(struct aw883xx *aw883xx,
 
 	data[0] = reg_addr;
 	memcpy(&data[1], buf, len);
-#ifdef Hugo_debug	
-	if(len > 2){
-		lp = HexToAscii(&data[1],&tmp[0],len);
-		aw_dev_err(aw883xx->dev, "[Hugo] i2c master len: %d, lp: %d,buf:%s\n",len,lp,tmp);
-	}	
-#endif
 	ret = i2c_master_send(aw883xx->i2c, data, len + 1);
 	if (ret < 0) {
 		aw_dev_err(aw883xx->dev, "i2c master send error");
