@@ -994,6 +994,13 @@ KEY_PROCESS:
 		HYN_ERROR(" cst3xx hyn send read touch info ending failed.\r\n"); 
 		hyn_reset_proc(20);
 	}
+
+	/* only the first HYN_MAX_KEYS key entries are parsed from DT */
+	if ((key_status & 0x80) &&
+	    (((key_id >> 4) < 1) || ((key_id >> 4) > HYN_MAX_KEYS))) {
+		HYN_ERROR(" cst3xx invalid key id:0x%x.", key_id);
+		goto END;
+	}
 	
     if(!hyn_ts_data->pdata->report_key_position){
 		if(key_status&0x80) {
