@@ -215,7 +215,12 @@ static void fts_gesture_report(struct input_dev *input_dev, int gesture_id)
 		break;
 
 	case GESTURE_DOUBLECLICK:
-		gesture = KEY_POWER;
+		/*
+		 * KEY_WAKEUP, not KEY_POWER: a panel can be off while the system is awake
+		 * (the bottom screen in top-only mode), and a double tap on it must not
+		 * put the device to sleep.
+		 */
+		gesture = KEY_WAKEUP;
 
 		break;
 
@@ -411,7 +416,7 @@ int fts_gesture_init(struct fts_fts_data *fts_data)
 	struct input_dev *input_dev = fts_data->input_dev;
 
 	FTS_FUNC_ENTER();
-	input_set_capability(input_dev, EV_KEY, KEY_POWER);
+	input_set_capability(input_dev, EV_KEY, KEY_WAKEUP);
 	input_set_capability(input_dev, EV_KEY, KEY_GESTURE_U);
 	input_set_capability(input_dev, EV_KEY, KEY_GESTURE_UP);
 	input_set_capability(input_dev, EV_KEY, KEY_GESTURE_DOWN);
