@@ -180,7 +180,8 @@ static int aw_cali_read_re_from_nvram(int32_t *cali_re, int32_t channel)
 #ifdef AW_CALI_STORE_EXAMPLE
 	return aw_cali_get_cali_re_from_file(cali_re, channel);
 #else
-	return 0;
+	/* no calibration store on this platform */
+	return -ENODATA;
 #endif
 }
 
@@ -330,7 +331,10 @@ static int aw_cali_svc_get_cali_re_from_bin(struct aw_cali_desc *cali_desc, uint
 	if (ret < 0) {
 		*re = AW_ERRO_CALI_RE_VALUE;
 		cali_desc->cali_result = CALI_RESULT_NONE;
-		aw_dev_err(aw_dev->dev, "get re failed");
+		if (ret == -ENODATA)
+			aw_dev_dbg(aw_dev->dev, "no stored re, not calibrated");
+		else
+			aw_dev_err(aw_dev->dev, "get re failed");
 		return ret;
 	}
 
@@ -2130,8 +2134,9 @@ static void aw_cali_class_attr_init(struct aw_device *aw_dev)
 {
 	int ret = -1;
 
+	/* one class node serves every channel; channel 0 registers it */
 	if (aw_dev->channel != 0) {
-		aw_dev_err(aw_dev->dev, "class node already register");
+		aw_dev_dbg(aw_dev->dev, "class node already register");
 		return;
 	}
 

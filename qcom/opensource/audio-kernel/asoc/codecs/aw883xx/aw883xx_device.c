@@ -1656,6 +1656,9 @@ static void aw_dev_cali_re_update(struct aw_cali_desc *cali_desc)
 	if (aw_dev->cali_desc.cali_re < aw_dev->re_range.re_max &&
 		aw_dev->cali_desc.cali_re > aw_dev->re_range.re_min) {
 		aw883xx_cali_set_cali_re(&aw_dev->cali_desc);
+	} else if (aw_dev->cali_desc.cali_re == AW_ERRO_CALI_RE_VALUE) {
+		/* never calibrated: the DSP keeps the default Re of its config */
+		aw_dev_dbg(aw_dev->dev, "no calibrated re, keep the default");
 	} else {
 		aw_dev_err(aw_dev->dev, "cali_re:%d out of range, no set",
 				aw_dev->cali_desc.cali_re);
@@ -1968,6 +1971,7 @@ int aw883xx_device_stop(struct aw_device *aw_dev)
 	int int_st = 0;
 	int monitor_int_st = 0;
 	uint16_t reg_data = 0;
+	uint32_t sysst = 0;
 	struct aw_sec_data_desc *dsp_cfg =
 		&aw_dev->prof_info.prof_desc[aw_dev->cur_prof].sec_desc[AW_DATA_TYPE_DSP_CFG];
 	struct aw_sec_data_desc *dsp_fw =
@@ -1999,8 +2003,16 @@ int aw883xx_device_stop(struct aw_device *aw_dev)
 	/*set defaut int mask*/
 	aw_dev_set_intmask(aw_dev, AW_DEV_MASK_INT_VAL);
 
-	/*check sysint state*/
-	int_st = aw_dev_sysint_check(aw_dev);
+	/*
+	 * check sysint state, only while the I2S clock still runs: ASoC mutes
+	 * the codec after the DSP back end has stopped the clock, and losing
+	 * it latches the clock interrupts, which is no anomaly.
+	 */
+	if (aw_dev_get_sysst_value(aw_dev, &sysst) == 0 &&
+	    (sysst & aw_dev->sysst_desc.pll_check) == aw_dev->sysst_desc.pll_check)
+		int_st = aw_dev_sysint_check(aw_dev);
+	else
+		aw_dev_dbg(aw_dev->dev, "i2s clock stopped, skip sysint check");
 
 	/*close dsp*/
 	aw_dev_dsp_enable(aw_dev, AW_DEV_DSP_BYPASS);
